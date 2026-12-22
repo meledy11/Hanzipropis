@@ -3,7 +3,7 @@
    Audio/* кэшируется по факту запроса (runtime).
    mahjong.html и его файлы данных кэшируются сразу при install.
 */
-const CACHE_NAME = 'hanzi-app-v9';
+const CACHE_NAME = 'hanzi-app-v10';
 const RUNTIME_CACHE = 'hanzi-runtime-v5';
 
 // Файлы, которые кэшируем сразу при установке

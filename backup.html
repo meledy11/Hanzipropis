@@ -34,6 +34,34 @@
   .log{margin-top:11px;font-size:12.5px;color:var(--ok);min-height:18px}
   .log.err{color:#b42318}
   input[type=file]{display:none}
+  .auto-row{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin:2px 0 10px;cursor:pointer}
+  .auto-row input{width:16px;height:16px;accent-color:#2c6b9e}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:9px}
+  .field label{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.2px}
+  .field input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+    background:#fff;color:var(--ink);font-size:14px;font-family:inherit}
+  .field input:focus{outline:none;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(44,107,158,.14)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .backups{display:flex;flex-direction:column;gap:7px;margin-top:11px}
+  .brow{display:flex;align-items:center;gap:9px;padding:10px 12px;border:1px solid var(--line);
+    border-radius:11px;background:#f7fafd;font-size:12.5px}
+  .brow b{font-weight:800}
+  .brow .when{color:var(--muted)}
+  .brow .acts{margin-left:auto;display:flex;gap:6px}
+  .mini{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;font:700 11.5px/1 inherit;cursor:pointer}
+  .mini.ok{background:var(--brand);border-color:var(--brand);color:#fff}
+  .cloud-state{display:inline-block;font:800 11.5px/1 inherit;padding:5px 10px;border-radius:999px;
+    background:#fdf1e3;color:var(--warn);margin:-4px 0 11px}
+  .cloud-state.ok{background:#e7f6ee;color:var(--ok)}
+  .note{font-size:11.5px;color:var(--muted);line-height:1.6;margin-top:8px}
+  @media (prefers-color-scheme: dark){
+    body{background:#0f1a26;color:#e6eef7}
+    .card{background:#17222f;border-color:#2b3e52}
+    .stat{background:#20374d}
+    .field input,.btn,.mini{background:#17222f;color:#e6eef7;border-color:#2b3e52}
+    .brow{background:#1b2b3b;border-color:#2b3e52}
+    .btn.primary,.mini.ok{background:#2c6b9e;border-color:#2c6b9e;color:#fff}
+  }
   .keys{color:var(--muted);font-size:11.5px;line-height:1.7;word-break:break-word;margin-top:9px}
   @media print{.topbar,.row{display:none}}
 </style>
@@ -67,6 +95,36 @@
     <div class="log" id="log"></div>
   </div>
 
+
+  <div class="card" id="cloudCard">
+    <h2>☁️ Копии в репозитории GitHub</h2>
+    <div class="cloud-state" id="cloudState">не подключено</div>
+    <div class="grid2">
+      <div class="field">
+        <label>Репозиторий</label>
+        <input id="ghRepo" type="text" value="meledy11/Hanzipropis" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Ветка</label>
+        <input id="ghBranch" type="text" value="main" spellcheck="false" autocomplete="off">
+      </div>
+    </div>
+    <div class="field">
+      <label>Токен GitHub (хранится только в этом браузере)</label>
+      <input id="ghToken" type="password" placeholder="github_pat_… или ghp_…" spellcheck="false" autocomplete="off">
+    </div>
+    <label class="auto-row"><input type="checkbox" id="ghAuto"> Сохранять автоматически при открытии страницы, если прошло больше суток</label>
+    <div class="row">
+      <button class="btn primary" id="ghSaveBtn" type="button">☁️ Сохранить копию в репозиторий</button>
+      <button class="btn" id="ghRefreshBtn" type="button">🔄 Обновить список</button>
+      <button class="btn danger" id="ghForgetBtn" type="button">Забыть токен</button>
+    </div>
+    <p class="hint">Хранятся <b>3 последние копии</b> в папке <code>progress/</code>: новая заменяет самую старую.
+      Нужен токен с правом <b>Contents: Read and write</b> на этот репозиторий.</p>
+    <div class="backups" id="ghList"></div>
+    <div class="note" id="ghNote"></div>
+  </div>
+
   <div class="card">
     <h2>Опасная зона</h2>
     <div class="row">
@@ -81,7 +139,12 @@
 <script>
 (function () {
   'use strict';
-  var SKIP = /^nav:/;                 // служебные ключи навигации не переносим
+  // не переносим служебные ключи навигации и настройки облака (там токен!)
+  var SKIP = /^(nav:|hanzi_backup_gh)/;
+  // страховка: если в значении оказался токен — вырезаем его
+  function scrub(value) {
+    return String(value).replace(/github_pat_[A-Za-z0-9_]+/g, '***').replace(/gh[pousr]_[A-Za-z0-9]{20,}/g, '***');
+  }
   var log = document.getElementById('log');
 
   function say(msg, isErr) {
@@ -101,7 +164,10 @@
 
   function collect() {
     var data = {};
-    appKeys().forEach(function (k) { data[k] = localStorage.getItem(k); });
+    appKeys().forEach(function (k) {
+      if (SKIP.test(k)) return;
+      data[k] = scrub(localStorage.getItem(k));
+    });
     return data;
   }
 
@@ -219,6 +285,286 @@
     say('Прогресс сброшен.');
     renderStats();
   });
+
+  // =================================================================
+  // КОПИИ В РЕПОЗИТОРИИ GITHUB (Contents API)
+  // =================================================================
+  var GH_KEY = 'hanzi_backup_gh_v1';
+  var GH_DIR = 'progress';
+  var KEEP = 3;
+
+  var gh = {
+    get cfg() {
+      try { return JSON.parse(localStorage.getItem(GH_KEY) || '{}'); } catch (e) { return {}; }
+    },
+    save(cfg) { try { localStorage.setItem(GH_KEY, JSON.stringify(cfg)); } catch (e) {} },
+    forget() { try { localStorage.removeItem(GH_KEY); } catch (e) {} }
+  };
+
+  var ghEl = {
+    auto: document.getElementById('ghAuto'),
+    repo: document.getElementById('ghRepo'),
+    branch: document.getElementById('ghBranch'),
+    token: document.getElementById('ghToken'),
+    state: document.getElementById('cloudState'),
+    list: document.getElementById('ghList'),
+    note: document.getElementById('ghNote')
+  };
+
+  function ghConfigured() {
+    var c = gh.cfg;
+    return !!(c.token && c.repo);
+  }
+
+  function ghHeaders() {
+    return {
+      'Authorization': 'Bearer ' + gh.cfg.token,
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+  }
+
+  function ghApi(path, opts) {
+    opts = opts || {};
+    var method = opts.method || 'GET';
+    var url = 'https://api.github.com' + path;
+    // GET кэшируется браузером — добавляем метку времени, иначе список «залипает»
+    if (method === 'GET') url += (url.indexOf('?') === -1 ? '?' : '&') + '_=' + Date.now();
+    return fetch(url, {
+      method: method,
+      cache: 'no-store',
+      headers: Object.assign(ghHeaders(), opts.body ? { 'Content-Type': 'application/json' } : {}),
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      if (res.status === 404) return { __status: 404, res: res };
+      if (!res.ok) {
+        return res.text().then(function (t) {
+          var msg = t;
+          try { msg = JSON.parse(t).message || t; } catch (e) {}
+          throw new Error('GitHub ' + res.status + ': ' + msg);
+        });
+      }
+      if (res.status === 204) return { __status: 204 };
+      return res.json();
+    });
+  }
+
+  function b64encode(str) {
+    // корректно для UTF-8 (китайские иероглифы)
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function b64decode(b64) {
+    var bin = atob(String(b64).replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function ghCfgFromInputs() {
+    var cfg = {
+      repo: (ghEl.repo.value || '').trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, ''),
+      branch: (ghEl.branch.value || 'main').trim() || 'main',
+      token: (ghEl.token.value || '').trim() || gh.cfg.token || ''
+    };
+    return cfg;
+  }
+
+  function setCloudState(ok, text) {
+    ghEl.state.className = 'cloud-state' + (ok ? ' ok' : '');
+    ghEl.state.textContent = text;
+  }
+
+  function backupName(d) {
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return 'backup-' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+      '_' + p(d.getHours()) + '-' + p(d.getMinutes()) + '-' + p(d.getSeconds()) + '.json';
+  }
+
+  function humanName(name) {
+    var m = /backup-(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})\.json/.exec(name);
+    if (!m) return name;
+    return m[3] + '.' + m[2] + '.' + m[1] + ' · ' + m[4] + ':' + m[5];
+  }
+
+  function fmtSize(bytes) {
+    if (!bytes) return '';
+    if (bytes < 1024) return bytes + ' Б';
+    return (bytes / 1024).toFixed(1) + ' КБ';
+  }
+
+  function ghListBackups() {
+    var c = gh.cfg;
+    if (!c.token || !c.repo) return Promise.resolve([]);
+    return ghApi('/repos/' + c.repo + '/contents/' + GH_DIR + '?ref=' + encodeURIComponent(c.branch))
+      .then(function (data) {
+        if (data && data.__status === 404) return [];
+        if (!Array.isArray(data)) return [];
+        return data
+          .filter(function (f) { return /^backup-.*\.json$/.test(f.name); })
+          .sort(function (a, b) { return a.name < b.name ? 1 : -1; }); // новые сверху
+      });
+  }
+
+  function renderBackups(items) {
+    if (!items.length) {
+      ghEl.list.innerHTML = '<div class="note">Копий пока нет — нажмите «☁️ Сохранить копию в репозиторий».</div>';
+      return;
+    }
+    ghEl.list.innerHTML = items.map(function (f, i) {
+      return '<div class="brow">' +
+        '<span><b>' + humanName(f.name) + '</b> ' + (i === 0 ? '<span class="badge-ok">последняя</span>' : '') + '</span>' +
+        '<span class="when">' + fmtSize(f.size) + '</span>' +
+        '<span class="acts">' +
+          '<button class="mini ok" data-gh-restore="' + f.name + '" type="button">Восстановить</button>' +
+          '<button class="mini" data-gh-delete="' + f.name + '" type="button">Удалить</button>' +
+        '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  function ghRefresh() {
+    if (!ghConfigured()) { setCloudState(false, 'не подключено'); return Promise.resolve(); }
+    setCloudState(false, 'проверяем…');
+    return ghApi('/repos/' + gh.cfg.repo)
+      .then(function (repo) {
+        if (repo && repo.__status === 404) throw new Error('Репозиторий не найден или нет доступа');
+        return ghListBackups();
+      })
+      .then(function (items) {
+        setCloudState(true, 'подключено · копий: ' + items.length);
+        renderBackups(items);
+      })
+      .catch(function (err) {
+        setCloudState(false, 'ошибка доступа');
+        ghEl.note.textContent = String(err.message || err);
+      });
+  }
+
+  function ghSaveBackup() {
+    var cfg = ghCfgFromInputs();
+    if (!cfg.token || !cfg.repo) { say('Вставьте токен GitHub и укажите репозиторий.', true); return; }
+    gh.save(cfg);
+    say('Сохраняем копию в репозиторий…');
+
+    var payload = {
+      app: 'hanzipropis',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      data: collect()
+    };
+    var name = backupName(new Date());
+    var path = '/repos/' + cfg.repo + '/contents/' + GH_DIR + '/' + name;
+
+    ghApi(path, {
+      method: 'PUT',
+      body: {
+        message: 'Прогресс: копия ' + name,
+        content: b64encode(JSON.stringify(payload, null, 2)),
+        branch: cfg.branch
+      }
+    }).then(function () {
+      return ghListBackups();
+    }).then(function (items) {
+      var extra = items.slice(KEEP);
+      return extra.reduce(function (chain, f) {
+        return chain.then(function () {
+          return ghApi('/repos/' + cfg.repo + '/contents/' + GH_DIR + '/' + f.name, {
+            method: 'DELETE',
+            body: { message: 'Прогресс: удаляем старую копию ' + f.name, sha: f.sha, branch: cfg.branch }
+          }).catch(function () {});
+        });
+      }, Promise.resolve()).then(function () { return ghListBackups(); });
+    }).then(function (items) {
+      setCloudState(true, 'подключено · копий: ' + items.length);
+      renderBackups(items);
+      var cfg2 = gh.cfg;
+      cfg2.lastSaved = Date.now();
+      gh.save(cfg2);
+      say('Копия сохранена в репозиторий: ' + name + ' (хранится ' + items.length + ' из ' + KEEP + ').');
+    }).catch(function (err) {
+      setCloudState(false, 'ошибка');
+      say('Не удалось сохранить: ' + (err.message || err), true);
+    });
+  }
+
+  function ghRestore(name) {
+    var cfg = gh.cfg;
+    if (!cfg.token) return;
+    if (!confirm('Восстановить прогресс из копии ' + humanName(name) + '? Текущий прогресс будет заменён.')) return;
+    say('Загружаем копию…');
+    ghApi('/repos/' + cfg.repo + '/contents/' + GH_DIR + '/' + name + '?ref=' + encodeURIComponent(cfg.branch))
+      .then(function (file) {
+        if (!file || !file.content) throw new Error('файл пустой');
+        var text = file.content ? b64decode(file.content) : '';
+        applyImport(text, 'replace');
+        say('Восстановлено из ' + humanName(name) + '. Обновите страницу.');
+      })
+      .catch(function (err) { say('Не удалось восстановить: ' + (err.message || err), true); });
+  }
+
+  function ghDelete(name) {
+    var cfg = gh.cfg;
+    if (!cfg.token) return;
+    if (!confirm('Удалить копию ' + humanName(name) + '?')) return;
+    ghApi('/repos/' + cfg.repo + '/contents/' + GH_DIR + '/' + name + '?ref=' + encodeURIComponent(cfg.branch))
+      .then(function (file) {
+        return ghApi('/repos/' + cfg.repo + '/contents/' + GH_DIR + '/' + name, {
+          method: 'DELETE',
+          body: { message: 'Прогресс: удалена копия ' + name, sha: file.sha, branch: cfg.branch }
+        });
+      })
+      .then(function () { return ghListBackups(); })
+      .then(function (items) { setCloudState(true, 'подключено · копий: ' + items.length); renderBackups(items); say('Копия удалена.'); })
+      .catch(function (err) { say('Не удалось удалить: ' + (err.message || err), true); });
+  }
+
+  ghEl.list.addEventListener('click', function (e) {
+    var r = e.target.closest('[data-gh-restore]');
+    if (r) { ghRestore(r.dataset.ghRestore); return; }
+    var d = e.target.closest('[data-gh-delete]');
+    if (d) { ghDelete(d.dataset.ghDelete); }
+  });
+
+  document.getElementById('ghSaveBtn').addEventListener('click', ghSaveBackup);
+  document.getElementById('ghRefreshBtn').addEventListener('click', function () { gh.save(ghCfgFromInputs()); ghRefresh(); });
+  document.getElementById('ghForgetBtn').addEventListener('click', function () {
+    gh.forget();
+    ghEl.token.value = '';
+    setCloudState(false, 'не подключено');
+    ghEl.list.innerHTML = '';
+    ghEl.note.textContent = 'Токен удалён из браузера.';
+  });
+
+  ghEl.auto.addEventListener('change', function () {
+    var c = ghCfgFromInputs();
+    c.auto = ghEl.auto.checked;
+    gh.save(c);
+  });
+  ghEl.repo.addEventListener('change', function () { gh.save(ghCfgFromInputs()); });
+  ghEl.token.addEventListener('change', function () { gh.save(ghCfgFromInputs()); });
+
+  (function initCloud() {
+    var c = gh.cfg;
+    if (c.repo) ghEl.repo.value = c.repo;
+    if (c.branch) ghEl.branch.value = c.branch;
+    ghEl.auto.checked = !!c.auto;
+    if (c.token) {
+      ghEl.token.value = c.token;
+      ghRefresh().then(function () {
+        // автокопия не чаще раза в сутки
+        var cfg = gh.cfg;
+        var dayMs = 20 * 60 * 60 * 1000;
+        if (cfg.auto && (!cfg.lastSaved || (Date.now() - cfg.lastSaved) > dayMs)) {
+          ghEl.note.textContent = 'Автокопия: сохраняем свежий прогресс…';
+          ghSaveBackup();
+        }
+      });
+    }
+  })();
 
   renderStats();
 })();
