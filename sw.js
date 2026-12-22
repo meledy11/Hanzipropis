@@ -3,7 +3,7 @@
    Audio/* кэшируется по факту запроса (runtime).
    mahjong.html и его файлы данных кэшируются сразу при install.
 */
-const CACHE_NAME = 'hanzi-app-v7';
+const CACHE_NAME = 'hanzi-app-v8';
 const RUNTIME_CACHE = 'hanzi-runtime-v5';
 
 // Файлы, которые кэшируем сразу при установке
@@ -100,18 +100,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Всё остальное (same-origin) — cache-first
+  // Страницы и код (html/js/css) — network-first: обновления приходят сразу,
+  // а офлайн отдаём копию из кэша.
+  const isCode = req.mode === 'navigate' ||
+    /\.(?:html|js|css|json)$/i.test(url.pathname) && !url.pathname.includes('/hanzi-writer-data/');
+
+  if (isCode) {
+    event.respondWith(
+      fetch(req).then((response) => {
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return response;
+      }).catch(() => {
+        return caches.match(req).then((cached) => {
+          if (cached) return cached;
+          if (req.mode === 'navigate') return caches.match('./index.html');
+          return new Response('Offline', { status: 503 });
+        });
+      })
+    );
+    return;
+  }
+
+  // Данные черт и прочие статичные файлы — cache-first
   event.respondWith(
     caches.match(req).then((cached) => {
-      if (cached) {
-        fetch(req).then((response) => {
-          if (response && response.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, response));
-          }
-        }).catch(() => {});
-        return cached;
-      }
-
+      if (cached) return cached;
       return fetch(req).then((response) => {
         if (response && response.status === 200 && url.origin === self.location.origin) {
           const copy = response.clone();
@@ -119,9 +135,7 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       }).catch(() => {
-        if (req.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
+        if (req.mode === 'navigate') return caches.match('./index.html');
         return new Response('Offline', { status: 503 });
       });
     })

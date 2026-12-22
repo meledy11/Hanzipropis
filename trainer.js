@@ -7,6 +7,7 @@
 
   const STORAGE_KEY = 'hanzi_trainer_progress_v1';
   const FAV_KEY = 'hanzi_trainer_favorites_v1';
+  const CUSTOM_KEY = 'hanzi_trainer_custom_v1';
   const REVIEW_INTERVALS = [0, 1, 2, 4, 7, 15, 30, 60, 120];
   const AUTOPLAY_PLAYLIST_SIZE = 50;
 
@@ -446,6 +447,8 @@
       instruction: document.getElementById('instructionText'),
       streak: document.getElementById('streakDisplay'),
       category: document.getElementById('categoryDisplay'),
+      customInput: document.getElementById('customChars'),
+      customStart: document.getElementById('customStart'),
       hintBtn: document.getElementById('hintBtn'),
       nextBtn: document.getElementById('nextBtn'),
       examplesBtn: document.getElementById('examplesBtn'),
@@ -984,25 +987,95 @@
     return true;
   }
 
+  // ============================================================
+  // ТРЕНИРОВКА ПРОИЗВОЛЬНОГО НАБОРА ИЕРОГЛИФОВ
+  // ============================================================
+  function extractHan(text) {
+    var out = [];
+    var seen = Object.create(null);
+    var str = String(text || '');
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (!/\p{Script=Han}/u.test(ch)) continue;
+      if (seen[ch]) continue;
+      seen[ch] = 1;
+      out.push(ch);
+    }
+    return out;
+  }
+
+  // общий запуск: проверяем наличие данных о чертах и стартуем
+  function trainChars(chars, opts) {
+    opts = opts || {};
+    var list = chars.slice(0, 60);
+    if (!list.length) return Promise.resolve(false);
+    var checks = list.map(function (ch) {
+      return loadHanziData(ch).then(function () { return { ch: ch, ok: true }; })
+        .catch(function () { return { ch: ch, ok: false }; });
+    });
+    return Promise.all(checks).then(function (res) {
+      var available = res.filter(function (r) { return r.ok; }).map(function (r) { return r.ch; });
+      var missing = res.filter(function (r) { return !r.ok; }).map(function (r) { return r.ch; });
+
+      if (!available.length) {
+        if (dom.instruction) {
+          dom.instruction.textContent = '😔 Нет данных о порядке черт для: ' + missing.join(' ');
+          dom.instruction.style.color = '#d92d20';
+        }
+        return false;
+      }
+
+      stopAutoplay();
+      currentItems = available.map(function (ch) {
+        return { char: ch, pinyin: getPinyin(ch) || '', meaning: getCharMeaning(ch) || '' };
+      });
+      currentIndex = 0; score = 0; combo = 0;
+      updateUI();
+      document.querySelectorAll('.mode-btn').forEach(function (b) { b.classList.remove('active'); });
+
+      if (dom.category) dom.category.textContent = opts.category || ('✏️ ' + available.join(''));
+      loadCharacter(0, { silent: true });
+      if (dom.instruction) {
+        var text = opts.instruction || '✍️ Обведите иероглифы по порядку черт';
+        if (missing.length) text += ' · нет данных о чертах: ' + missing.join(' ');
+        dom.instruction.textContent = text;
+        dom.instruction.style.color = missing.length ? '#92400e' : '#6b7280';
+      }
+      updateStats();
+      return true;
+    });
+  }
+
   // Тренировка слова по ссылке из словаря: trainer.html?word=爸爸&from=dictionary.html
   function startWordTraining(chars, word) {
-    stopAutoplay();
-    currentItems = chars.map(function (ch) {
-      return { char: ch, pinyin: getPinyin(ch), meaning: getCharMeaning(ch) };
-    });
-    currentIndex = 0; score = 0; combo = 0;
-    updateUI();
-    document.querySelectorAll('.mode-btn').forEach(function (b) { b.classList.remove('active'); });
     var wordPinyin = '';
     var info = findWordInfo(word);
     if (info && info.pinyin) wordPinyin = info.pinyin;
-    if (dom.category) dom.category.textContent = '✍️ ' + word + (wordPinyin ? ' · ' + wordPinyin : '');
-    if (dom.instruction) {
-      dom.instruction.textContent = '✍️ Обведите иероглифы слова «' + word + '» по порядку черт';
-      dom.instruction.style.color = '#6b7280';
+    if (dom.customInput) dom.customInput.value = word;
+    try { localStorage.setItem(CUSTOM_KEY, word); } catch (e) {}
+    return trainChars(chars, {
+      category: '✍️ ' + word + (wordPinyin ? ' · ' + wordPinyin : ''),
+      instruction: '✍️ Обведите иероглифы слова «' + word + '» по порядку черт'
+    });
+  }
+
+  // Свои иероглифы из поля ввода
+  function startCustomTraining(raw) {
+    var chars = extractHan(raw);
+    if (!chars.length) {
+      if (dom.instruction) {
+        dom.instruction.textContent = '✏️ Впишите иероглифы в поле выше — например 我爱学习';
+        dom.instruction.style.color = '#d92d20';
+      }
+      if (dom.customInput) dom.customInput.focus();
+      return Promise.resolve(false);
     }
-    loadCharacter(0);
-    updateStats();
+    var text = chars.join('');
+    try { localStorage.setItem(CUSTOM_KEY, text); } catch (e) {}
+    return trainChars(chars, {
+      category: '✏️ Свои · ' + text.slice(0, 14) + (text.length > 14 ? '…' : ''),
+      instruction: '✍️ Обведите свои иероглифы по порядку черт'
+    });
   }
 
   function trainSingleChar(char) {
@@ -1257,6 +1330,28 @@
       });
     }
 
+    if (dom.customStart) {
+      dom.customStart.addEventListener('click', function () {
+        startCustomTraining(dom.customInput ? dom.customInput.value : '');
+      });
+    }
+    if (dom.customInput) {
+      dom.customInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          startCustomTraining(dom.customInput.value);
+          dom.customInput.blur();
+        }
+      });
+      dom.customInput.addEventListener('paste', function () {
+        setTimeout(function () {
+          if (dom.customInput && extractHan(dom.customInput.value).length) {
+            startCustomTraining(dom.customInput.value);
+          }
+        }, 60);
+      });
+    }
+
     if (dom.ccClose) dom.ccClose.addEventListener('click', closeCharCard);
     if (dom.ccModal) dom.ccModal.addEventListener('click', (e) => { if (e.target === dom.ccModal) closeCharCard(); });
     if (dom.ccChar) dom.ccChar.addEventListener('click', () => { const ch = dom.ccChar.textContent; if (ch) speakChar(ch); });
@@ -1303,16 +1398,26 @@
     // Если пришли из словаря (trainer.html?word=…&from=dictionary.html) —
     // сразу тренируем иероглифы этого слова
     var navParams = new URLSearchParams(location.search);
-    var startWord = navParams.get('word') || navParams.get('chars') || '';
-    var startChars = [];
-    if (startWord) {
-      for (var i = 0; i < startWord.length; i++) {
-        var ch = startWord.charAt(i);
-        if (/\p{Script=Han}/u.test(ch) && startChars.indexOf(ch) === -1) startChars.push(ch);
-      }
+    var startWord = navParams.get('word') || '';
+    var startText = navParams.get('text') || navParams.get('chars') || '';
+    var startChars = extractHan(startWord || startText);
+
+    // восстановим последний ввод «своих иероглифов»
+    if (dom.customInput && !startWord && !startText) {
+      try {
+        var savedCustom = localStorage.getItem(CUSTOM_KEY);
+        if (savedCustom) dom.customInput.value = savedCustom;
+      } catch (e) {}
     }
-    if (startChars.length) startWordTraining(startChars, startWord);
-    else switchMode('1');
+
+    if (startWord && startChars.length) {
+      startWordTraining(startChars, startWord);
+    } else if (startText && startChars.length) {
+      if (dom.customInput) dom.customInput.value = startText;
+      startCustomTraining(startText);
+    } else {
+      switchMode('1');
+    }
 
     setInterval(updateStats, 60000);
 
