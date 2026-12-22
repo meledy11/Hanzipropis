@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Прогресс и резервная копия</title>
+<meta name="theme-color" content="#1a3c5e">
+<style>
+  :root{--ink:#1a2b3c;--muted:#6b7c90;--line:#dfe6ef;--bg:#eef2f7;--brand:#1a3c5e;--brand2:#2c6b9e;--soft:#e6eef7;--ok:#16835f;--warn:#b45309}
+  *{box-sizing:border-box}
+  body{margin:0;padding:14px 14px calc(30px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto}
+  .topbar{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .nav-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 13px;
+    border-radius:999px;background:var(--brand);color:#fff;font:700 12.5px/1 inherit;text-decoration:none;white-space:nowrap}
+  .nav-btn.home{padding:7px 11px;font-size:15px}
+  .topbar strong{margin-left:auto;font-size:15px}
+  h1{font-size:clamp(21px,4.6vw,28px);margin:4px 0 6px;letter-spacing:-.5px}
+  .lead{color:var(--muted);font-size:13.5px;line-height:1.55;margin:0 0 16px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:15px;margin-bottom:12px}
+  .card h2{margin:0 0 10px;font-size:15px;letter-spacing:-.2px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px}
+  .stat{background:var(--soft);border-radius:12px;padding:12px}
+  .stat b{display:block;font-size:24px;line-height:1.1}
+  .stat span{color:var(--muted);font-size:11.5px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  button{font-family:inherit;cursor:pointer}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:11px;padding:11px 15px;font:700 13px/1 inherit}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.danger{color:#b42318;border-color:#f3c3bd}
+  .btn:active{transform:scale(.985)}
+  .hint{color:var(--muted);font-size:12px;line-height:1.55;margin-top:9px}
+  .log{margin-top:11px;font-size:12.5px;color:var(--ok);min-height:18px}
+  .log.err{color:#b42318}
+  input[type=file]{display:none}
+  .keys{color:var(--muted);font-size:11.5px;line-height:1.7;word-break:break-word;margin-top:9px}
+  @media print{.topbar,.row{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <a class="nav-btn" data-nav-back href="index.html"><span data-nav-icon>←</span><span class="nav-lbl" data-nav-lbl>Прописи</span></a>
+    <a class="nav-btn home" data-nav-home href="index.html" aria-label="На главную">🏠</a>
+    <strong>💾 Прогресс</strong>
+  </div>
+
+  <h1>Прогресс и резервная копия</h1>
+  <p class="lead">Весь прогресс хранится только в этом браузере. Сделайте копию перед сменой телефона или очисткой кэша — потом восстановите одним файлом.</p>
+
+  <div class="card">
+    <h2>Сейчас сохранено</h2>
+    <div class="stats" id="stats"></div>
+    <div class="keys" id="keysInfo"></div>
+  </div>
+
+  <div class="card">
+    <h2>Копия</h2>
+    <div class="row">
+      <button class="btn primary" id="exportBtn" type="button">⬇️ Скачать копию (.json)</button>
+      <button class="btn" id="importMergeBtn" type="button">⬆️ Восстановить (объединить)</button>
+      <button class="btn danger" id="importReplaceBtn" type="button">⬆️ Восстановить (заменить всё)</button>
+      <input id="fileInput" type="file" accept="application/json,.json">
+    </div>
+    <p class="hint">«Объединить» берёт слова и иероглифы из файла и добавляет к текущим. «Заменить» полностью перезаписывает прогресс данными из файла.</p>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="card">
+    <h2>Опасная зона</h2>
+    <div class="row">
+      <button class="btn danger" id="resetBtn" type="button">🗑 Сбросить весь прогресс</button>
+    </div>
+    <p class="hint">Удаляет избранное, повтор и прогресс прописей в этом браузере. Копию лучше скачать заранее.</p>
+  </div>
+</div>
+
+<script src="nav.js" defer></script>
+<script src="progress.js"></script>
+<script>
+(function () {
+  'use strict';
+  var SKIP = /^nav:/;                 // служебные ключи навигации не переносим
+  var log = document.getElementById('log');
+
+  function say(msg, isErr) {
+    log.textContent = msg;
+    log.classList.toggle('err', !!isErr);
+  }
+
+  function appKeys() {
+    var out = [];
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (!k || SKIP.test(k)) continue;
+      out.push(k);
+    }
+    return out.sort();
+  }
+
+  function collect() {
+    var data = {};
+    appKeys().forEach(function (k) { data[k] = localStorage.getItem(k); });
+    return data;
+  }
+
+  function renderStats() {
+    var p = window.HANZI_PROGRESS || null;
+    var tr = p ? p.trainerStats() : { chars: 0, mastered: 0 };
+    var srs = p ? p.srsStats() : { words: 0, due: 0, learned: 0 };
+    var fav = p ? p.favStats() : { words: 0 };
+    var dlg = 0;
+    try { dlg = localStorage.getItem('hanzi_dlg_level_v1') || ''; } catch (e) {}
+
+    var stats = [
+      { n: fav.words, t: 'слов в избранном' },
+      { n: srs.due, t: 'к повторению сейчас' },
+      { n: srs.words, t: 'слов в повторе' },
+      { n: tr.mastered, t: 'иероглифов написано' }
+    ];
+    document.getElementById('stats').innerHTML = stats.map(function (s) {
+      return '<div class="stat"><b>' + s.n + '</b><span>' + s.t + '</span></div>';
+    }).join('');
+
+    var keys = appKeys();
+    document.getElementById('keysInfo').textContent = keys.length
+      ? 'Ключи: ' + keys.join(' · ')
+      : 'Пока пусто — прогресс появится, когда начнёте заниматься.';
+  }
+
+  document.getElementById('exportBtn').addEventListener('click', function () {
+    var payload = {
+      app: 'hanzipropis',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      data: collect()
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    var d = new Date();
+    var stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'hanzipropis-progress-' + stamp + '.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    say('Копия сохранена: ' + a.download);
+  });
+
+  var fileInput = document.getElementById('fileInput');
+  var importMode = 'merge';
+
+  function applyImport(text, mode) {
+    var payload;
+    try { payload = JSON.parse(text); } catch (e) { say('Не удалось прочитать файл: это не JSON.', true); return; }
+    var data = payload && payload.data ? payload.data : payload;
+    if (!data || typeof data !== 'object') { say('В файле нет данных прогресса.', true); return; }
+
+    if (mode === 'replace') {
+      appKeys().forEach(function (k) { localStorage.removeItem(k); });
+    }
+
+    var applied = 0;
+    Object.keys(data).forEach(function (k) {
+      if (SKIP.test(k)) return;
+      var value = data[k];
+      if (typeof value !== 'string') value = JSON.stringify(value);
+      if (mode === 'merge' && localStorage.getItem(k)) {
+        // объединяем списки и объекты
+        var cur = null, next = null;
+        try { cur = JSON.parse(localStorage.getItem(k)); } catch (e) { cur = null; }
+        try { next = JSON.parse(value); } catch (e) { next = null; }
+        if (Array.isArray(cur) && Array.isArray(next)) {
+          var merged = Array.from(new Set(cur.concat(next)));
+          value = JSON.stringify(merged);
+        } else if (cur && next && typeof cur === 'object' && typeof next === 'object') {
+          var obj = Object.assign({}, cur);
+          Object.keys(next).forEach(function (kk) {
+            if (!(kk in obj)) { obj[kk] = next[kk]; return; }
+            var a = obj[kk], b = next[kk];
+            if (a && b && typeof a === 'object' && typeof b === 'object') {
+              obj[kk] = Object.assign({}, b, a); // приоритет у текущего
+              if (typeof a.last === 'number' && typeof b.last === 'number') {
+                obj[kk] = a.last >= b.last ? a : b;
+              }
+            }
+          });
+          value = JSON.stringify(obj);
+        }
+      }
+      try { localStorage.setItem(k, value); applied++; } catch (e) {}
+    });
+
+    say('Готово: восстановлено ключей — ' + applied + (mode === 'replace' ? ' (полная замена)' : ' (объединение)') + '. Обновите страницу.');
+    renderStats();
+  }
+
+  function pickFile(mode) {
+    importMode = mode;
+    fileInput.value = '';
+    fileInput.click();
+  }
+
+  document.getElementById('importMergeBtn').addEventListener('click', function () { pickFile('merge'); });
+  document.getElementById('importReplaceBtn').addEventListener('click', function () { pickFile('replace'); });
+
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () { applyImport(String(reader.result || ''), importMode); };
+    reader.readAsText(f);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (!confirm('Удалить весь прогресс в этом браузере? Действие необратимо.')) return;
+    appKeys().forEach(function (k) { localStorage.removeItem(k); });
+    say('Прогресс сброшен.');
+    renderStats();
+  });
+
+  renderStats();
+})();
+</script>
+</body>
+</html>

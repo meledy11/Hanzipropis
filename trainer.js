@@ -426,6 +426,11 @@
   let cardsLevel = '1';
   let cardsQuery = '';
 
+  // слово, пришедшее из словаря или введённое вручную — для зачёта в повтор
+  let sessionWord = '';
+  const sessionDone = Object.create(null);
+  const creditedWords = Object.create(null);
+
   function cacheDom() {
     dom = {
       char: document.getElementById('charDisplay'),
@@ -680,6 +685,19 @@
           dom.instruction.style.color = '#16835f';
         }
         showFloating(accuracy === 100 ? '💯 Идеально!' : '✅ Готово!');
+        // зачёт слова в общий повтор словаря — когда написаны ВСЕ его иероглифы
+        if (sessionWord) {
+          sessionDone[data.char] = (summaryData.totalMistakes === 0) ? 2 : 1;
+          var allDone = currentItems.every(function (it) { return sessionDone[it.char]; });
+          if (allDone && !creditedWords[sessionWord] && window.HANZI_PROGRESS) {
+            creditedWords[sessionWord] = true;
+            var perfect = currentItems.every(function (it) { return sessionDone[it.char] === 2; });
+            try {
+              var rec = window.HANZI_PROGRESS.creditWord(sessionWord, perfect ? 3 : 2);
+              if (rec) setTimeout(function () { showFloating('🔁 ' + sessionWord + ' в повторе словаря'); }, 900);
+            } catch (e) {}
+          }
+        }
         setTimeout(function () { nextCharacter(); }, 2000);
       }
     });
@@ -1026,6 +1044,8 @@
       }
 
       stopAutoplay();
+      sessionWord = opts.word || '';
+      Object.keys(sessionDone).forEach(function (k) { delete sessionDone[k]; });
       currentItems = available.map(function (ch) {
         return { char: ch, pinyin: getPinyin(ch) || '', meaning: getCharMeaning(ch) || '' };
       });
@@ -1054,6 +1074,7 @@
     if (dom.customInput) dom.customInput.value = word;
     try { localStorage.setItem(CUSTOM_KEY, word); } catch (e) {}
     return trainChars(chars, {
+      word: word,
       category: '✍️ ' + word + (wordPinyin ? ' · ' + wordPinyin : ''),
       instruction: '✍️ Обведите иероглифы слова «' + word + '» по порядку черт'
     });
@@ -1073,12 +1094,14 @@
     var text = chars.join('');
     try { localStorage.setItem(CUSTOM_KEY, text); } catch (e) {}
     return trainChars(chars, {
+      word: text,
       category: '✏️ Свои · ' + text.slice(0, 14) + (text.length > 14 ? '…' : ''),
       instruction: '✍️ Обведите свои иероглифы по порядку черт'
     });
   }
 
   function trainSingleChar(char) {
+    sessionWord = '';
     stopAutoplay();
     const pinyin = getPinyin(char);
     const meaning = getCharMeaning(char);
@@ -1351,6 +1374,63 @@
         }, 60);
       });
     }
+
+    // ---- свайп влево/вправо по карточке иероглифа: след./пред. знак ----
+    (function () {
+      var startX = 0, startY = 0, tracking = false;
+      var zones = [document.querySelector('.panel'), dom.char];
+      zones.forEach(function (zone) {
+        if (!zone) return;
+        zone.addEventListener('touchstart', function (e) {
+          if (!e.touches || e.touches.length !== 1) return;
+          tracking = true;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+        }, { passive: true });
+        zone.addEventListener('touchend', function (e) {
+          if (!tracking) return;
+          tracking = false;
+          var t = e.changedTouches && e.changedTouches[0];
+          if (!t || currentItems.length < 2) return;
+          var dx = t.clientX - startX;
+          var dy = t.clientY - startY;
+          if (Math.abs(dx) < 55 || Math.abs(dy) > 45) return;
+          if (dx < 0) { currentIndex = (currentIndex + 1) % currentItems.length; }
+          else { currentIndex = (currentIndex - 1 + currentItems.length) % currentItems.length; }
+          loadCharacter(currentIndex);
+          showFloating(dx < 0 ? '→ следующий' : '← предыдущий');
+        }, { passive: true });
+      });
+    })();
+
+    // ---- фоновая подготовка черт для избранного и повтора (офлайн) ----
+    (function () {
+      var run = function () {
+        var chars = [];
+        try {
+          var favs = JSON.parse(localStorage.getItem('hanzi_dict_favs_v1') || '[]');
+          var srs = JSON.parse(localStorage.getItem('hanzi_dict_srs_v1') || '{}');
+          var now = Date.now();
+          favs.forEach(function (w) { chars = chars.concat(extractHan(w)); });
+          Object.keys(srs).forEach(function (w) {
+            if ((srs[w].due || 0) <= now) chars = chars.concat(extractHan(w));
+          });
+        } catch (e) {}
+        chars = chars.filter(function (c, i) { return chars.indexOf(c) === i; })
+          .filter(function (c) { return !hanziDataCache.has(c); })
+          .slice(0, 40);
+        var i = 0;
+        (function step() {
+          if (i >= chars.length) return;
+          var ch = chars[i++];
+          loadHanziData(ch).catch(function () {}).then(function () {
+            setTimeout(step, 120);
+          });
+        })();
+      };
+      var idle = window.requestIdleCallback || function (cb) { return setTimeout(cb, 2500); };
+      setTimeout(function () { idle(run); }, 1800);
+    })();
 
     if (dom.ccClose) dom.ccClose.addEventListener('click', closeCharCard);
     if (dom.ccModal) dom.ccModal.addEventListener('click', (e) => { if (e.target === dom.ccModal) closeCharCard(); });

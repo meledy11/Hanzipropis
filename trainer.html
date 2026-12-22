@@ -403,6 +403,24 @@
         .custom-hint b { color: #1a3c5e; }
         @media (max-width: 620px) { .custom-input { font-size: 17px; padding: 10px 12px; } .custom-btn { padding: 0 12px; font-size: 12.5px; } }
 
+
+        /* ======= ТЁМНАЯ ТЕМА ======= */
+        @media (prefers-color-scheme: dark) {
+          body { background: #0f1a26; color: #e6eef7; }
+          .topbar { background: rgba(17,26,38,.96); border-bottom-color: #26384a; }
+          .tab-topbar { background: #1b2836; }
+          .tab-topbar button { color: #b9cbdd; }
+          .tab-topbar button.active { background: #24384c; color: #eaf3fb; }
+          .back-btn, .mode-btn, .panel, .stat-mini, .custom-input, .ctl {
+            background: #17222f; color: #e3edf7; border-color: #2b3e52;
+          }
+          .mode-btn.active { background: #2c6b9e; color: #fff; border-color: #2c6b9e; }
+          .char-display, .char-pinyin { color: #f2f7fc; }
+          .char-meaning, .instruction, .custom-hint { color: #9db1c6; }
+          .custom-btn { background: #2c6b9e; }
+          .bottom-bar, .actions { background: #111a26; border-top-color: #26384a; }
+        }
+
         @media (max-width: 620px) {
           .topbar .title { display: none; }
           .back-btn .nav-lbl { display: none; }
@@ -603,6 +621,7 @@
     </div>
 </div>
 
+<script src="progress.js"></script>
 <script src="trainer.js"></script>
 </body>
 </html>

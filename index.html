@@ -303,6 +303,8 @@
         <button id="menuDictBtn" type="button">📚 Словарь</button>
         <button id="menuGrammarBtn" type="button">📖 Грамматика</button>
         <button id="menuTrainerBtn" type="button">✍️ Тренажёр</button>
+        <button id="menuDialoguesBtn" type="button">🗣 Диалоги</button>
+        <button id="menuBackupBtn" type="button">💾 Прогресс и бэкап</button>
         <button id="menuPrintBtn" type="button">🖨️ Печать</button>
     </div>
     <input id="importFile" type="file" accept="application/json,.json" hidden>
@@ -1031,6 +1033,14 @@
     document.getElementById('menuTrainerBtn').addEventListener('click', () => {
       try { saveCurrent(); } catch (e) {}
       location.href = 'trainer.html';
+    });
+    document.getElementById('menuDialoguesBtn').addEventListener('click', () => {
+      try { saveCurrent(); } catch (e) {}
+      location.href = 'dialogues.html';
+    });
+    document.getElementById('menuBackupBtn').addEventListener('click', () => {
+      try { saveCurrent(); } catch (e) {}
+      location.href = 'backup.html';
     });
     document.getElementById('menuPrintBtn').addEventListener('click', () => {
       menu.classList.remove('open');

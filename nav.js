@@ -23,7 +23,9 @@
     'dictionary.html': 'Словарь',
     'trainer.html': 'Тренажёр',
     'grammar.html': 'Грамматика',
-    'mahjong.html': 'Маджонг'
+    'mahjong.html': 'Маджонг',
+    'dialogues.html': 'Диалоги',
+    'backup.html': 'Прогресс'
   };
 
   function fileName(path) {

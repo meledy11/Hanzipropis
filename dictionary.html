@@ -192,6 +192,8 @@
     transition: 0.15s;
   }
   .card .train-btn:hover { background: #f2f6fb; color: #2c6b9e; }
+  .card .train-btn.written { color: #16835f; background: #e7f6ee; }
+  .tab-progress { display: block; font-size: 10px; font-weight: 700; color: #16835f; font-style: normal; margin-top: 2px; }
   .footer-note {
     text-align: center;
     color: #5a6f86;
@@ -792,6 +794,29 @@
   }
 
   /* ===== ПЕЧАТЬ ===== */
+
+  /* ======= ТЁМНАЯ ТЕМА ======= */
+  @media (prefers-color-scheme: dark) {
+    body { background: #0f1a26; color: #e6eef7; }
+    .search-box, .card, .tab-content, .toolbar, .tabs, .panel, .cat-card, .sheet, .modal-card,
+    .page, .level-card, .hero, .dict-page {
+      background: #17222f !important; border-color: #26384a !important; color: #e6eef7 !important;
+    }
+    .chinese, .zh, h1, h2, h3, .header h1 { color: #f2f7fc !important; }
+    .page .header, .level-card .header { border-bottom-color: #26384a !important; }
+    .russian, .footer-note, .block-tag { background: transparent; }
+    .russian, .ru-ex, .cat-count, .footer-note, .block-tag { color: #9db1c6 !important; }
+    .pinyin, .py { background: #26384a !important; color: #cfe0f0 !important; }
+    .example { background: #1d2b3a !important; }
+    .tabs .tab-btn { background: #17222f; color: #c8d8e8; border-color: #26384a; }
+    .tab-btn.active, .view-btn.active, .view-switch .view-btn.active,
+    .tabs .tab-btn.active, .tool-btn.active { background: #2c6b9e !important; color: #fff !important; border-color: #2c6b9e !important; }
+    .search-wrap, .header, .search-count { background: #0f1a26 !important; color: #e6eef7 !important; }
+    .tool-btn, .view-btn, .cat-level-chip, .mode-chip { background: #17222f; color: #d7e4f1; border-color: #2b3e52; }
+    .nav-top-btn { background: #2c6b9e; }
+    input, select, textarea { background: #17222f; color: #e6eef7; border-color: #2b3e52; }
+    .card .train-btn.written { background: #123326; color: #4ade80; }
+  }
   @media print {
     body { background: white; padding: 0.1in 0.08in; }
     .tabs, .search-wrap, .nav-row, .back-to-worksheets, .offline-badge,
@@ -1019,13 +1044,14 @@
 
 <script src="dictionary-data.js"></script>
 <script src="dictionary-categories.js"></script>
+<script src="progress.js"></script>
 <script>
 // ================================================================
 // АУДИО
 // ================================================================
-const AUDIO_DIRS = [
-  'Audio/hsk1/','Audio/hsk2/','Audio/hsk3/','Audio/hsk4/','Audio/hsk5/','Audio/hsk6/','Audio/'
-];
+// Все mp3 лежат в одной папке Audio/ — лишние пути не пробуем,
+// чтобы не делать 6 лишних запросов 404 перед каждым звуком.
+const AUDIO_DIRS = ['Audio/'];
 const AUDIO_PREFIX = 'cmn-';
 const audioCache = new Map();
 
@@ -1190,6 +1216,64 @@ function notifyRendered() {
 renderBlocksNotify();
 function renderBlocksNotify() { setTimeout(notifyRendered, 0); }
 
+
+// ================================================================
+// «НАПИСАНО В ПРОПИСЯХ» — зелёная метка и счётчики по уровням
+// ================================================================
+(function () {
+  const LEVELS = { hsk1: 1, hsk2: 2, hsk3: 3, hsk4: 4, hsk5: 5, hsk6: 6 };
+  const TOTAL = { 1: hsk1.length, 2: hsk2.length, 3: hsk3.length, 4: hsk4.length, 5: hsk5.length, 6: hsk6.length };
+  const WORDS = {};
+  [hsk1, hsk2, hsk3, hsk4, hsk5, hsk6].forEach((list, i) => { WORDS[i + 1] = list; });
+
+  function decorate() {
+    const P = window.HANZI_PROGRESS;
+    if (!P) return;
+    const set = P.writtenChars();
+
+    document.querySelectorAll('.card[data-word]').forEach(card => {
+      const btn = card.querySelector('.train-btn');
+      if (!btn) return;
+      const chars = P.hanOnly(card.dataset.word);
+      const done = chars.length > 0 && chars.every(c => set.has(c));
+      btn.classList.toggle('written', done);
+      btn.title = done ? 'Написано в прописях — можно повторить' : 'Тренировать написание';
+    });
+
+    // счётчик «✍️ 12/300» в каждой вкладке уровня
+    Object.keys(LEVELS).forEach(key => {
+      const tab = document.querySelector('.tab-btn[data-tab="' + key + '"]');
+      if (!tab) return;
+      const lv = LEVELS[key];
+      const done = WORDS[lv].filter(w => {
+        const chars = P.hanOnly(w);
+        return chars.length && chars.every(c => set.has(c));
+      }).length;
+      let badge = tab.querySelector('.tab-progress');
+      if (!badge) {
+        badge = document.createElement('i');
+        badge.className = 'tab-progress';
+        tab.appendChild(badge);
+      }
+      badge.textContent = done ? '✍️ ' + done + '/' + TOTAL[lv] : '';
+      tab.title = 'Написано в прописях: ' + done + ' из ' + TOTAL[lv];
+    });
+  }
+
+  let rt = 0;
+  function schedule() { clearTimeout(rt); rt = setTimeout(decorate, 60); }
+
+  document.addEventListener('dict:rendered', schedule);
+  document.addEventListener('DOMContentLoaded', schedule);
+
+  const dyn = document.getElementById('dynView');
+  if (dyn && 'MutationObserver' in window) {
+    new MutationObserver(schedule).observe(dyn, { childList: true, subtree: true });
+  }
+  window.refreshWrittenMarks = schedule;
+  schedule();
+})();
+
 // ================================================================
 // КЛИКИ ОЗВУЧКИ
 // ================================================================
@@ -1227,21 +1311,45 @@ document.addEventListener('click', e => {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[\s，。；、！？：:“”"'‘’（）()【】\[\]…·/|+—–-]/g, '');
 
+  // вес совпадения: точное слово → по началу → вхождение; примеры — в конце
+  function hitScore(item, raw, q, isCJK) {
+    const py = item.py ? norm(item.py) : '';
+    const ru = item.ru ? norm(item.ru) : '';
+    if (isCJK) {
+      if (item.word === raw) return 100;
+      if (item.word.startsWith(raw)) return 85;
+      if (item.word.includes(raw)) return 70;
+    }
+    if (py) {
+      if (py === q) return 95;
+      if (py.startsWith(q)) return 60;
+      if (py.includes(q)) return 45;
+    }
+    if (ru) {
+      if (ru === q) return 55;
+      if (ru.startsWith(q)) return 40;
+      if (ru.includes(q)) return 30;
+    }
+    if (item.ex && norm(item.ex).includes(q)) return 10;
+    return 0;
+  }
+
   function searchAll(query) {
     const q = norm(query);
     const raw = query.trim();
     const isCJK = /[\u3400-\u9fff]/.test(raw);
     if (!q && !isCJK) return [];
-    const out = [];
+    const scored = [];
     for (const item of INDEX) {
-      let hit = false;
-      if (isCJK && item.word.includes(raw)) hit = true;
-      if (!hit && item.py && norm(item.py).includes(q)) hit = true;
-      if (!hit && item.ru && norm(item.ru).includes(q)) hit = true;
-      if (!hit && item.ex && norm(item.ex).includes(q)) hit = true;
-      if (hit) out.push(item);
+      const score = hitScore(item, raw, q, isCJK);
+      if (score > 0) scored.push({ item, score });
     }
-    return out;
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (a.item.level !== b.item.level) return a.item.level - b.item.level;
+      return a.item.word.length - b.item.word.length;
+    });
+    return scored.map(x => x.item);
   }
 
   function renderResultCard(item) {

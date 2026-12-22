@@ -3,7 +3,7 @@
    Audio/* кэшируется по факту запроса (runtime).
    mahjong.html и его файлы данных кэшируются сразу при install.
 */
-const CACHE_NAME = 'hanzi-app-v8';
+const CACHE_NAME = 'hanzi-app-v9';
 const RUNTIME_CACHE = 'hanzi-runtime-v5';
 
 // Файлы, которые кэшируем сразу при установке
@@ -18,7 +18,12 @@ const PRECACHE_ASSETS = [
   './dictionary-study.js',
   './grammar.html',
   './grammar-hsk1-exercises.js',
+  './grammar-hsk6-exercises.js',
   './nav.js',
+  './progress.js',
+  './dialogues.html',
+  './dialogues-data.js',
+  './backup.html',
   './dictionary-data.js',
   './hsk-data.js',
   './radicals-info.js',
