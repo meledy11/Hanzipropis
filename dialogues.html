@@ -54,7 +54,11 @@
   .chip.active{background:var(--brand);border-color:var(--brand);color:#fff}
 
   /* ---------- список ---------- */
+  #listView{display:block}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:11px}
+  .group{margin-bottom:18px}
+  .group-head{display:flex;align-items:baseline;gap:9px;margin:0 0 9px;font-size:15px;font-weight:800;letter-spacing:-.2px}
+  .group-head span{font-size:11.5px;font-weight:600;color:var(--muted)}
   .dcard{
     background:var(--card);border:1px solid var(--line);border-radius:15px;padding:14px 15px;
     display:flex;flex-direction:column;gap:7px;cursor:pointer;transition:.15s;
@@ -155,7 +159,7 @@
     <div class="chips" id="levelChips"></div>
   </div>
 
-  <div id="listView" class="grid"></div>
+  <div id="listView"></div>
   <div id="detailView" class="viewer" hidden></div>
 
   <p class="footer">
@@ -269,7 +273,7 @@
       return;
     }
 
-    el.list.innerHTML = items.map(function (d) {
+    function card(d) {
       var first = d.lines[0] ? d.lines[0].zh : '';
       return '' +
         '<article class="dcard" data-open="' + d.id + '">' +
@@ -285,7 +289,35 @@
             '<button class="play" data-listen="' + d.id + '" type="button">▶ Слушать</button>' +
           '</div>' +
         '</article>';
-    }).join('');
+    }
+
+    if (state.level) {
+      el.list.innerHTML = '<div class="grid">' + items.map(card).join('') + '</div>';
+      return;
+    }
+
+    // «Все» — группируем по уровням HSK
+    var groups = [];
+    for (var lv = 1; lv <= 6; lv++) {
+      var part = items.filter(function (d) { return d.level === lv; });
+      if (!part.length) continue;
+      groups.push('<section class="group">' +
+        '<h2 class="group-head">HSK ' + lv + ' <span>' + part.length + ' ' +
+        plural(part.length, 'диалог', 'диалога', 'диалогов') + ' · ' +
+        part.reduce(function (n, d) { return n + d.lines.length; }, 0) + ' ' +
+        plural(part.reduce(function (n, d) { return n + d.lines.length; }, 0), 'реплика', 'реплики', 'реплик') +
+        '</span></h2>' +
+        '<div class="grid">' + part.map(card).join('') + '</div>' +
+      '</section>');
+    }
+    el.list.innerHTML = groups.join('');
+  }
+
+  function plural(n, one, few, many) {
+    var n10 = n % 10, n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return one;
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return few;
+    return many;
   }
 
   function esc(s) {
