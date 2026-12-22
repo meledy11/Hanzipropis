@@ -246,6 +246,7 @@
   body.searching .tabs { display: none; }
   body.searching .page { display: none; }
   body.searching #search-results { display: block; }
+  body.searching #dynView { display: none; }
   body.searching .footer-note { display: none; }
   body.searching .search-title { display: block; }
 
@@ -320,10 +321,455 @@
     .container { padding-top: 44px; }
   }
 
+
+  /* ===== ПАНЕЛЬ ИНСТРУМЕНТОВ ===== */
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 0 0 16px;
+  }
+  .view-switch {
+    display: flex;
+    gap: 4px;
+    background: #fff;
+    border-radius: 14px;
+    padding: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .view-btn {
+    border: 0;
+    background: transparent;
+    color: #4a5f78;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 9px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .view-btn.active { background: #1a3c5e; color: #fff; }
+  .tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid #d8e1ec;
+    background: #fff;
+    color: #1a3c5e;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 14px;
+    border-radius: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(26,60,94,0.05);
+  }
+  .tool-btn:hover { background: #f4f8fd; }
+  .tool-btn:active { transform: scale(0.98); }
+  .tool-btn.accent { background: #1a3c5e; border-color: #1a3c5e; color: #fff; }
+  .tool-btn.accent:hover { background: #14314e; }
+  .tool-badge {
+    display: inline-block;
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #e3ecf5;
+    color: #1a3c5e;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .tool-btn.accent .tool-badge { background: rgba(255,255,255,0.25); color: #fff; }
+  .tool-badge.hot { background: #fde2e1; color: #c0392b; }
+
+  /* ===== КНОПКА «В ИЗБРАННОЕ» НА КАРТОЧКЕ ===== */
+  .card .fav-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 2;
+    border: 0;
+    background: transparent;
+    font-size: 20px;
+    line-height: 1;
+    padding: 6px;
+    border-radius: 50%;
+    cursor: pointer;
+    color: #b9c7d6;
+    transition: 0.15s;
+  }
+  .card .fav-btn:hover { background: #f2f6fb; color: #e0a800; }
+  .card .fav-btn.active { color: #e0a800; text-shadow: 0 1px 3px rgba(224,168,0,0.35); }
+  .card.favorite { border-color: #f1d489; background: #fffdf4; }
+
+  /* ===== РЕЖИМЫ «РАЗМЫТИЕ» И «ВСПОМНИТЬ» ===== */
+  body.study-blur .card:not(.revealed) .chinese,
+  body.study-blur .card:not(.revealed) .pinyin,
+  body.study-blur .card:not(.revealed) .russian,
+  body.study-blur .card:not(.revealed) .example {
+    filter: blur(9px);
+    transition: filter 0.2s;
+  }
+  body.study-recall .card:not(.revealed) .pinyin,
+  body.study-recall .card:not(.revealed) .russian,
+  body.study-recall .card:not(.revealed) .example {
+    visibility: hidden;
+  }
+  body.study-recall .card:not(.revealed) .emoji { visibility: hidden; }
+  body.study-blur .card .chinese,
+  body.study-recall .card .chinese { cursor: pointer; }
+  body.study-blur .card:not(.revealed)::after,
+  body.study-recall .card:not(.revealed)::after {
+    content: '👁 нажмите, чтобы открыть';
+    position: absolute;
+    left: 14px;
+    bottom: 8px;
+    font-size: 11px;
+    color: #9bb0c6;
+    font-weight: 600;
+  }
+  body.study-blur .card.revealed,
+  body.study-recall .card.revealed { box-shadow: 0 0 0 2px #cfe0f0 inset; }
+
+  /* ===== КАТЕГОРИИ / ИЗБРАННОЕ ===== */
+  .cat-section {
+    background: #fff;
+    border-radius: 18px;
+    padding: 16px 18px 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.05);
+  }
+  .cat-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #eaf0f7;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .cat-head .cat-emoji { font-size: 26px; line-height: 1; }
+  .cat-head .cat-title { font-size: 18px; font-weight: 700; color: #1a2d44; flex: 1 1 auto; min-width: 0; }
+  .cat-head .cat-count {
+    margin-left: auto;
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    color: #2c5a7a;
+    background: #e3ecf5;
+    padding: 4px 12px;
+    border-radius: 999px;
+  }
+  .cat-head .cat-arrow { color: #8fa3bb; font-size: 14px; transition: 0.2s; }
+  .cat-section.collapsed .cat-arrow { transform: rotate(-90deg); }
+  .cat-section.collapsed .cat-head { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+  .cat-section.collapsed .cat-body { display: none; }
+  .cat-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+  .cat-tool {
+    border: 1px solid #d8e1ec;
+    background: #fff;
+    color: #2c5a7a;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .cat-tool:hover { background: #f2f7fc; }
+  .cat-tool.fav-on { background: #fff7dc; border-color: #f1d489; color: #8a6d00; }
+
+  /* ===== ИЗБРАННОЕ: СТАТИСТИКА ===== */
+  .fav-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .fav-stat {
+    background: #fff;
+    border-radius: 16px;
+    padding: 14px 10px;
+    text-align: center;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.05);
+  }
+  .fav-stat .num { font-size: 26px; font-weight: 800; color: #1a3c5e; line-height: 1.1; }
+  .fav-stat .lbl { font-size: 11px; color: #6b8299; font-weight: 600; margin-top: 4px; }
+  .fav-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .empty-state {
+    background: #fff;
+    border-radius: 18px;
+    padding: 46px 20px;
+    text-align: center;
+    color: #8fa3bb;
+    font-size: 15px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.05);
+  }
+  .empty-state .big { font-size: 46px; display: block; margin-bottom: 12px; }
+
+  /* ===== ОВЕРЛЕЙ (повтор / тест / диктант) ===== */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: none;
+    background: rgba(15,31,48,0.55);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .overlay.show { display: flex; align-items: flex-start; justify-content: center; }
+  .sheet {
+    width: 100%;
+    max-width: 620px;
+    margin: auto;
+    background: #fff;
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 20px 60px rgba(15,31,48,0.35);
+  }
+  .sheet-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .sheet-head h2 { font-size: 20px; color: #1a2d44; }
+  .sheet-close {
+    margin-left: auto;
+    border: 0;
+    background: #eef2f7;
+    color: #4a5f78;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 18px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .sheet-close:hover { background: #e2e9f2; }
+  .field { margin-bottom: 14px; }
+  .field > label {
+    display: block;
+    font-size: 12px;
+    font-weight: 800;
+    color: #6b8299;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 7px;
+  }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    border: 1px solid #d8e1ec;
+    background: #fff;
+    color: #345;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .chip.active { background: #1a3c5e; border-color: #1a3c5e; color: #fff; }
+  .select-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  select.dict-select {
+    flex: 1;
+    min-width: 150px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1px solid #d8e1ec;
+    background: #fff;
+    font-size: 14px;
+    color: #0f1f30;
+  }
+  .start-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    background: #1a3c5e;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 15px;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  .start-btn:active { transform: scale(0.99); }
+  .start-btn:disabled { background: #b6c5d4; cursor: default; }
+
+  /* прогресс сессии */
+  .sess-bar { height: 8px; background: #e5ecf4; border-radius: 999px; overflow: hidden; margin-bottom: 6px; }
+  .sess-bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg,#2c6b9e,#4ecdc4); transition: width 0.25s; }
+  .sess-meta { display: flex; justify-content: space-between; font-size: 12px; color: #6b8299; font-weight: 700; margin-bottom: 16px; }
+
+  .q-card {
+    background: #f7fafd;
+    border: 1px solid #e3eaf2;
+    border-radius: 18px;
+    padding: 26px 18px;
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  .q-card .q-word { font-size: 58px; font-weight: 700; color: #0f1f30; line-height: 1.15; letter-spacing: 2px; }
+  .q-card .q-pinyin { font-size: 22px; color: #7d5d3a; font-weight: 600; margin-top: 4px; }
+  .q-card .q-ru { font-size: 24px; color: #1a3c5e; font-weight: 700; }
+  .q-card .q-hint { font-size: 13px; color: #8fa3bb; margin-top: 10px; }
+  .q-speak {
+    border: 0;
+    background: #e8f0f8;
+    color: #1a3c5e;
+    font-size: 22px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .option {
+    border: 1px solid #d8e1ec;
+    background: #fff;
+    border-radius: 14px;
+    padding: 16px 12px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #16324a;
+    cursor: pointer;
+    text-align: center;
+    transition: 0.12s;
+    min-height: 60px;
+  }
+  .option:hover { background: #f4f8fd; }
+  .option.correct { background: #e3f7ea; border-color: #47b881; color: #10683f; }
+  .option.wrong { background: #fdeaea; border-color: #e06c6c; color: #a02020; }
+  .option:disabled { cursor: default; }
+  .option .opt-char { font-size: 28px; font-weight: 700; display: block; }
+  .fb { text-align: center; font-size: 14px; font-weight: 700; min-height: 22px; margin-top: 10px; }
+  .fb.ok { color: #16835f; }
+  .fb.no { color: #c0392b; }
+
+  .dict-input {
+    width: 100%;
+    padding: 16px;
+    font-size: 26px;
+    text-align: center;
+    border-radius: 14px;
+    border: 2px solid #d8e1ec;
+    outline: 0;
+    letter-spacing: 2px;
+  }
+  .dict-input:focus { border-color: #2c6b9e; }
+  .dict-input.ok { border-color: #47b881; background: #f2fbf6; }
+  .dict-input.no { border-color: #e06c6c; background: #fdf3f3; }
+  .answer-box {
+    background: #f7fafd;
+    border-radius: 14px;
+    padding: 14px;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .answer-box .a-word { font-size: 34px; font-weight: 700; color: #0f1f30; }
+  .answer-box .a-py { font-size: 18px; color: #7d5d3a; font-weight: 600; }
+  .answer-box .a-ru { font-size: 16px; color: #1a3c5e; font-weight: 600; margin-top: 2px; }
+
+  .srs-card {
+    background: #f7fafd;
+    border: 1px solid #e3eaf2;
+    border-radius: 18px;
+    padding: 34px 18px;
+    text-align: center;
+    margin-bottom: 14px;
+    min-height: 190px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .srs-card .s-word { font-size: 62px; font-weight: 700; letter-spacing: 2px; }
+  .srs-card .s-py { font-size: 22px; color: #7d5d3a; font-weight: 600; }
+  .srs-card .s-ru { font-size: 20px; color: #1a3c5e; font-weight: 700; }
+  .srs-card .s-ex { font-size: 14px; color: #4a5f78; }
+  .srs-card .hidden-ans { color: #b9c7d6; font-size: 15px; }
+  .show-btn {
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    background: #1a3c5e;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 16px;
+    cursor: pointer;
+    margin-bottom: 10px;
+  }
+  .grade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .grade {
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 6px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+  }
+  .grade small { font-weight: 600; font-size: 11px; opacity: 0.85; }
+  .grade.g0 { background: #e06c6c; }
+  .grade.g1 { background: #e8a33d; }
+  .grade.g2 { background: #2c9e6b; }
+  .grade.g3 { background: #2c6b9e; }
+  .grade:active { transform: scale(0.97); }
+  .session-done { text-align: center; padding: 10px 0 4px; }
+  .session-done .sd-emoji { font-size: 54px; }
+  .session-done .sd-title { font-size: 22px; font-weight: 800; color: #1a2d44; margin: 8px 0; }
+  .session-done .sd-text { font-size: 15px; color: #4a5f78; margin-bottom: 18px; }
+  .sheet-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sheet-actions .tool-btn { flex: 1; justify-content: center; }
+  .mistake-list { max-height: 230px; overflow-y: auto; margin: 10px 0 16px; }
+  .mistake-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #f7fafd;
+    margin-bottom: 6px;
+    cursor: pointer;
+  }
+  .mistake-item .mi-char { font-size: 24px; font-weight: 700; min-width: 62px; }
+  .mistake-item .mi-info { flex: 1; min-width: 0; text-align: left; }
+  .mistake-item .mi-py { font-size: 13px; color: #7d5d3a; font-weight: 600; }
+  .mistake-item .mi-ru { font-size: 13px; color: #345; }
+
+  @media screen and (max-width: 600px) {
+    .toolbar { gap: 6px; }
+    .view-switch { width: 100%; }
+    .view-btn { flex: 1 1 auto; font-size: 12px; padding: 9px 4px; letter-spacing: -0.2px; }
+    .tool-btn { font-size: 13px; padding: 9px 11px; flex: 1 1 auto; justify-content: center; }
+    .cat-head .cat-title { font-size: 15px; }
+    .cat-head .cat-emoji { font-size: 22px; }
+    .cat-head .cat-count { font-size: 12px; padding: 3px 10px; }
+    .fav-stats { grid-template-columns: repeat(2, 1fr); }
+    .options { grid-template-columns: 1fr; }
+    .grade-row { grid-template-columns: 1fr 1fr; }
+    .q-card .q-word { font-size: 46px; }
+    .srs-card .s-word { font-size: 50px; }
+    .sheet { padding: 16px; }
+  }
+
   /* ===== ПЕЧАТЬ ===== */
   @media print {
     body { background: white; padding: 0.1in 0.08in; }
-    .tabs, .search-wrap, .back-to-worksheets, .offline-badge { display: none; }
+    .tabs, .search-wrap, .back-to-worksheets, .offline-badge,
+    .toolbar, .overlay, .card .fav-btn, .cat-tools, .fav-actions,
+    #dynView { display: none !important; }
     .tab-content { display: block !important; }
     .tab-content:not(:first-child) { page-break-before: always; }
     .page {
@@ -366,6 +812,18 @@
     <div class="search-count" id="searchCount"></div>
   </div>
 
+  <div class="toolbar" id="dictToolbar">
+    <div class="view-switch" id="viewSwitch">
+      <button class="view-btn active" data-view="levels" type="button">📚 По уровням</button>
+      <button class="view-btn" data-view="categories" type="button">🗂 По категориям</button>
+      <button class="view-btn" data-view="favorites" type="button">⭐ Избранное</button>
+    </div>
+    <button class="tool-btn" id="reviewBtn" type="button">🔄 Повтор <span class="tool-badge" id="dueCount">0</span></button>
+    <button class="tool-btn" id="quizBtn" type="button">🧪 Тест</button>
+    <button class="tool-btn" id="dictationBtn" type="button">🎧 Диктант</button>
+    <button class="tool-btn" id="modeBtn" type="button">👁 Обычный вид</button>
+  </div>
+
   <div class="tabs">
     <button class="tab-btn active" data-tab="hsk1">📘 HSK 1</button>
     <button class="tab-btn" data-tab="hsk2">📗 HSK 2</button>
@@ -374,6 +832,9 @@
     <button class="tab-btn" data-tab="hsk5">📓 HSK 5</button>
     <button class="tab-btn" data-tab="hsk6">📔 HSK 6</button>
   </div>
+
+  <!-- Динамические виды: категории и избранное -->
+  <div id="dynView" class="tab-content"></div>
 
   <!-- HSK 1 -->
   <div id="tab-hsk1" class="tab-content active">
@@ -522,7 +983,12 @@
 
 </div>
 
+<div class="overlay" id="studyOverlay">
+  <div class="sheet" id="studySheet"></div>
+</div>
+
 <script src="dictionary-data.js"></script>
+<script src="dictionary-categories.js"></script>
 <script>
 // ================================================================
 // АУДИО
@@ -630,7 +1096,7 @@ const hsk6 = DICT.hsk6?.words || []; const py6 = DICT.hsk6?.pinyin || {}; const 
 // ================================================================
 // РЕНДЕР
 // ================================================================
-function renderCards(containerId, words, getPy, getRu, getEmoji, getExample) {
+function renderCards(containerId, words, getPy, getRu, getEmoji, getExample, level) {
   const container = document.getElementById(containerId);
   if (!container) return;
   const frag = document.createDocumentFragment();
@@ -647,7 +1113,10 @@ function renderCards(containerId, words, getPy, getRu, getEmoji, getExample) {
     }
     const card = document.createElement('div');
     card.className = 'card';
+    card.dataset.word = word;
+    if (level) card.dataset.level = level;
     card.innerHTML = `
+      <button class="fav-btn" type="button" data-fav="${word}" title="В избранное" aria-label="В избранное">☆</button>
       <div class="row1">
         <span class="emoji">${emoji}</span>
         <span class="chinese" data-say="${word}">${word}</span>
@@ -667,21 +1136,28 @@ function renderCards(containerId, words, getPy, getRu, getEmoji, getExample) {
   container.appendChild(frag);
 }
 
-function renderBlocks(prefix, words, getPy, getRu, getEmoji, getEx, blocksCount) {
+function renderBlocks(prefix, words, getPy, getRu, getEmoji, getEx, blocksCount, level) {
   const perBlock = 50;
   for (let i = 0; i < blocksCount; i++) {
     const start = i * perBlock;
     const end = start + perBlock;
-    renderCards(`${prefix}-block${i + 1}`, words.slice(start, end), getPy, getRu, getEmoji, getEx);
+    renderCards(`${prefix}-block${i + 1}`, words.slice(start, end), getPy, getRu, getEmoji, getEx, level);
   }
 }
 
-renderBlocks('hsk1', hsk1, w => py1[w], w => ru1[w], w => emoji1[w], w => ex1[w], 6);
-renderBlocks('hsk2', hsk2, w => py2[w], w => ru2[w], w => emoji2[w], w => ex2[w], 4);
-renderBlocks('hsk3', hsk3, w => py3[w], w => ru3[w], w => emoji3[w], w => ex3[w], 10);
-renderBlocks('hsk4', hsk4, w => py4[w], w => ru4[w], w => emoji4[w], w => ex4[w], 20);
-renderBlocks('hsk5', hsk5, w => py5[w], w => ru5[w], w => emoji5[w], w => ex5[w], 26);
-renderBlocks('hsk6', hsk6, w => py6[w], w => ru6[w], w => emoji6[w], w => ex6[w], 50);
+renderBlocks('hsk1', hsk1, w => py1[w], w => ru1[w], w => emoji1[w], w => ex1[w], 6, 1);
+renderBlocks('hsk2', hsk2, w => py2[w], w => ru2[w], w => emoji2[w], w => ex2[w], 4, 2);
+renderBlocks('hsk3', hsk3, w => py3[w], w => ru3[w], w => emoji3[w], w => ex3[w], 10, 3);
+renderBlocks('hsk4', hsk4, w => py4[w], w => ru4[w], w => emoji4[w], w => ex4[w], 20, 4);
+renderBlocks('hsk5', hsk5, w => py5[w], w => ru5[w], w => emoji5[w], w => ex5[w], 26, 5);
+renderBlocks('hsk6', hsk6, w => py6[w], w => ru6[w], w => emoji6[w], w => ex6[w], 50, 6);
+
+// Сообщаем остальным скриптам, что карточки отрисованы
+function notifyRendered() {
+  document.dispatchEvent(new CustomEvent('dict:rendered'));
+}
+renderBlocksNotify();
+function renderBlocksNotify() { setTimeout(notifyRendered, 0); }
 
 // ================================================================
 // КЛИКИ ОЗВУЧКИ
@@ -746,7 +1222,10 @@ document.addEventListener('click', e => {
       exZh = parts[0] || '';
       ruEx = parts.slice(1).join(' — ') || '';
     }
+    card.dataset.word = item.word;
+    card.dataset.level = item.level;
     card.innerHTML = `
+      <button class="fav-btn" type="button" data-fav="${item.word}" title="В избранное" aria-label="В избранное">☆</button>
       <div class="row1">
         <span class="emoji">${item.emoji}</span>
         <span class="chinese" data-say="${item.word}">${item.word}</span>
@@ -793,6 +1272,7 @@ document.addEventListener('click', e => {
       resultsGrid.appendChild(frag);
     }
     sessionStorage.setItem('dict-search', input.value);
+    notifyRendered();
   }
 
   let timer = 0;
@@ -805,6 +1285,16 @@ document.addEventListener('click', e => {
   const savedQ = sessionStorage.getItem('dict-search') || '';
   if (savedQ) { input.value = savedQ; runSearch(); }
 })();
+
+// ================================================================
+// ПУБЛИЧНОЕ API ДЛЯ dictionary-study.js
+// ================================================================
+window.DICT_CORE = {
+  DICT: DICT,
+  speakChinese: speakChinese,
+  speakWithBrowser: speakWithBrowser,
+  notifyRendered: notifyRendered
+};
 
 // ================================================================
 // ОФЛАЙН + SW
@@ -828,5 +1318,6 @@ document.addEventListener('keydown', e => {
   }
 });
 </script>
+<script src="dictionary-study.js"></script>
 </body>
 </html>
