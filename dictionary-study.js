@@ -23,6 +23,7 @@
   const VIEW_KEY = 'hanzi_dict_view_v1';
   const MODE_KEY = 'hanzi_dict_mode_v1';
   const OPEN_KEY = 'hanzi_dict_cats_open_v1';
+  const CATLEVEL_KEY = 'hanzi_dict_cat_level_v1';
 
   // ============================================================
   // УТИЛИТЫ
@@ -229,6 +230,7 @@
         '<span class="chinese" data-say="' + esc(it.word) + '">' + esc(it.word) + '</span>' +
         '<span class="pinyin">' + esc(it.py) + '</span>' +
         '<button class="speaker-btn" data-say="' + esc(it.word) + '" title="Озвучить">🔊</button>' +
+        '<a class="train-btn" href="trainer.html?word=' + encodeURIComponent(it.word) + '&from=dictionary.html" title="Тренировать написание">✍️</a>' +
       '</div>' +
       '<div class="russian">' + esc(it.ru) + '</div>' +
       (ex.zh
@@ -258,14 +260,12 @@
   // ============================================================
   const MODES = [
     { id: '', label: '👁 Обычный вид' },
-    { id: 'blur', label: '🔍 Режим размытия' },
     { id: 'recall', label: '🙈 Вспомнить слово' }
   ];
   let studyMode = localStorage.getItem(MODE_KEY) || '';
   if (!MODES.some(m => m.id === studyMode)) studyMode = '';
 
   function applyStudyMode() {
-    document.body.classList.toggle('study-blur', studyMode === 'blur');
     document.body.classList.toggle('study-recall', studyMode === 'recall');
     const btn = $('modeBtn');
     if (btn) {
@@ -342,8 +342,31 @@
     }
   }
 
+  let catLevel = parseInt(localStorage.getItem(CATLEVEL_KEY) || '0', 10) || 0;
+
   function categoryWords(catId) {
-    return WORDS.filter(w => w.cat === catId).sort((a, b) => a.level - b.level);
+    return WORDS
+      .filter(w => w.cat === catId && (!catLevel || w.levels.indexOf(catLevel) !== -1))
+      .sort((a, b) => a.level - b.level);
+  }
+
+  function wordCountForLevel(lvl) {
+    return WORDS.filter(w => w.levels.indexOf(lvl) !== -1).length;
+  }
+
+  function catLevelChips() {
+    const counts = { 0: 0 };
+    for (let l = 1; l <= 6; l++) counts[l] = 0;
+    WORDS.forEach(w => {
+      counts[0]++;
+      w.levels.forEach(l => { counts[l] = (counts[l] || 0) + 1; });
+    });
+    let html = '<div class="chips" id="catLevelChips" style="margin:0 4px 14px;">';
+    html += '<button class="chip' + (catLevel === 0 ? ' active' : '') + '" data-cat-level="0" type="button">Все · ' + counts[0] + '</button>';
+    for (let l = 1; l <= 6; l++) {
+      html += '<button class="chip' + (catLevel === l ? ' active' : '') + '" data-cat-level="' + l + '" type="button">HSK ' + l + ' · ' + counts[l] + '</button>';
+    }
+    return html + '</div>';
   }
 
   function renderCategories() {
@@ -353,11 +376,17 @@
     const frag = document.createDocumentFragment();
 
     const head = document.createElement('div');
-    head.style.cssText = 'display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 4px 14px;';
+    head.style.cssText = 'display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 4px 12px;';
     head.innerHTML = '<div style="font-size:20px;font-weight:800;color:#1a2d44;">🗂 Слова по категориям</div>' +
-      '<div style="font-size:13px;color:#6b8299;font-weight:600;">' + WORDS.length +
-      ' ' + plural(WORDS.length, 'слово', 'слова', 'слов') + ' · ' + CATS.list.length + ' тем</div>';
+      '<div style="font-size:13px;color:#6b8299;font-weight:600;">' +
+      (catLevel ? 'HSK ' + catLevel + ' · ' + wordCountForLevel(catLevel) : WORDS.length) +
+      ' ' + plural(catLevel ? wordCountForLevel(catLevel) : WORDS.length, 'слово', 'слова', 'слов') +
+      ' · ' + CATS.list.length + ' тем</div>';
     frag.appendChild(head);
+
+    const chipsWrap = document.createElement('div');
+    chipsWrap.innerHTML = catLevelChips();
+    frag.appendChild(chipsWrap);
 
     CATS.list.forEach(cat => {
       const items = categoryWords(cat.id);
@@ -374,7 +403,7 @@
         '<span class="cat-arrow">▼</span>' +
         '<span class="cat-emoji">' + cat.emoji + '</span>' +
         '<span class="cat-title">' + esc(cat.title) + '</span>' +
-        '<span class="cat-count">' + items.length + '</span>';
+        '<span class="cat-count">' + items.length + (catLevel ? ' · HSK ' + catLevel : '') + '</span>';
       section.appendChild(headEl);
 
       const tools = document.createElement('div');
@@ -1116,7 +1145,7 @@
     // в режимах «размытие» / «вспомнить» тап по карточке раскрывает её
     if (studyMode) {
       const card = e.target.closest('.card');
-      if (card && !e.target.closest('button')) {
+      if (card && !e.target.closest('button, a')) {
         card.classList.toggle('revealed');
       }
     }
@@ -1150,6 +1179,14 @@
 
   // кнопки внутри категорий
   document.addEventListener('click', (e) => {
+    const lvlBtn = e.target.closest('[data-cat-level]');
+    if (lvlBtn) {
+      catLevel = parseInt(lvlBtn.getAttribute('data-cat-level'), 10) || 0;
+      localStorage.setItem(CATLEVEL_KEY, String(catLevel));
+      renderCategories();
+      refreshFavMarks();
+      return;
+    }
     const head = e.target.closest('.cat-head');
     if (head) {
       const section = head.closest('.cat-section');

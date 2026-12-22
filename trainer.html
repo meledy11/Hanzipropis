@@ -19,6 +19,7 @@
     <script src="libs/hanzi-writer.min.js"></script>
     <script src="libs/pinyin-pro.js"></script>
     <script src="dictionary-data.js"></script>
+    <script src="nav.js" defer></script>
 
     <style>
         :root {
@@ -379,6 +380,14 @@
         }
         body.offline .offline-badge { display: block; }
 
+        @media (max-width: 620px) {
+          .topbar .title { display: none; }
+          .back-btn .nav-lbl { display: none; }
+          .back-btn { font-size: 15px; }
+          .topbar .tab-topbar { flex: 1; justify-content: center; }
+          .back-btn { min-width: 38px; min-height: 38px; padding: 0 9px; font-size: 13px; }
+          .stats-mini { font-size: 11px; padding: 5px 8px; }
+        }
         @media (max-width: 400px) {
           .controls { grid-template-columns: 1fr 1fr 1fr 1fr 1fr; }
           .ctrl-btn { font-size: 12px; padding: 0 4px; }
@@ -392,7 +401,8 @@
 <div class="offline-badge">Офлайн-режим</div>
 
 <header class="topbar">
-    <a class="back-btn" href="index.html" title="Назад">←</a>
+    <a class="back-btn" data-nav-back href="index.html" title="Назад"><span data-nav-icon>←</span><span class="nav-lbl" data-nav-lbl>Прописи</span></a>
+    <a class="back-btn" data-nav-home href="index.html" title="На главную">🏠</a>
     <div class="title">✍️ Тренажёр</div>
     <div class="tab-topbar">
         <button id="tabTrainer" class="active" type="button">✍️ Тренажёр</button>

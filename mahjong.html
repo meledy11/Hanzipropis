@@ -10,6 +10,7 @@
 <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
 
 <!-- Порядок важен: сначала dictionary, потом radicals-info, потом три части CHAR_RADICAL -->
+<script src="nav.js" defer></script>
 <script src="dictionary-data.js"></script>
 <script src="radicals-info.js"></script>
 <script src="char-radical-hsk12.js"></script>
@@ -110,8 +111,8 @@ button:active{transform:translateY(2px);box-shadow:0 0 0 #9b5e1c}
 <body>
 <div class="game-container">
   <div class="nav-buttons">
-    <a href="index.html" class="back-btn">◀ Главная</a>
-    <a href="index.html" class="back-btn">✍️ Тетрадь</a>
+    <a href="index.html" class="back-btn" data-nav-back data-nav-icon="◀"><span data-nav-icon>◀</span><span class="nav-lbl" data-nav-lbl>Назад</span></a>
+    <a href="index.html" class="back-btn" data-nav-home>🏠 Главная</a>
   </div>
   <h1>🀄️ МАДЖОНГ · КЛЮЧ → СЛОВО</h1>
   <div class="sub">Соедини ключ (🔑 радикал) со словом (📖), в котором он есть</div>

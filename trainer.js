@@ -984,6 +984,27 @@
     return true;
   }
 
+  // Тренировка слова по ссылке из словаря: trainer.html?word=爸爸&from=dictionary.html
+  function startWordTraining(chars, word) {
+    stopAutoplay();
+    currentItems = chars.map(function (ch) {
+      return { char: ch, pinyin: getPinyin(ch), meaning: getCharMeaning(ch) };
+    });
+    currentIndex = 0; score = 0; combo = 0;
+    updateUI();
+    document.querySelectorAll('.mode-btn').forEach(function (b) { b.classList.remove('active'); });
+    var wordPinyin = '';
+    var info = findWordInfo(word);
+    if (info && info.pinyin) wordPinyin = info.pinyin;
+    if (dom.category) dom.category.textContent = '✍️ ' + word + (wordPinyin ? ' · ' + wordPinyin : '');
+    if (dom.instruction) {
+      dom.instruction.textContent = '✍️ Обведите иероглифы слова «' + word + '» по порядку черт';
+      dom.instruction.style.color = '#6b7280';
+    }
+    loadCharacter(0);
+    updateStats();
+  }
+
   function trainSingleChar(char) {
     stopAutoplay();
     const pinyin = getPinyin(char);
@@ -1279,7 +1300,20 @@
       navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW:', err));
     }
 
-    switchMode('1');
+    // Если пришли из словаря (trainer.html?word=…&from=dictionary.html) —
+    // сразу тренируем иероглифы этого слова
+    var navParams = new URLSearchParams(location.search);
+    var startWord = navParams.get('word') || navParams.get('chars') || '';
+    var startChars = [];
+    if (startWord) {
+      for (var i = 0; i < startWord.length; i++) {
+        var ch = startWord.charAt(i);
+        if (/\p{Script=Han}/u.test(ch) && startChars.indexOf(ch) === -1) startChars.push(ch);
+      }
+    }
+    if (startChars.length) startWordTraining(startChars, startWord);
+    else switchMode('1');
+
     setInterval(updateStats, 60000);
 
     window.addEventListener('beforeunload', () => { autoplayActive = false; autoplayCancelToken++; });

@@ -6,6 +6,7 @@
 <title>HSK 1 · 2 · 3 · 4 · 5 · 6 — Словари с озвучкой</title>
 
 <link rel="manifest" href="manifest.json">
+<script src="nav.js" defer></script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Прописи HSK">
@@ -174,6 +175,23 @@
   }
   .card .speaker-btn:hover { opacity: 1; background: #e3ecf5; }
   .card .example .speaker-btn { font-size: 16px; margin-left: 6px; opacity: 0.6; }
+  .card .train-btn {
+    position: absolute;
+    top: 6px;
+    right: 38px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    text-decoration: none;
+    color: #9bb0c6;
+    padding: 6px;
+    border-radius: 50%;
+    line-height: 1;
+    transition: 0.15s;
+  }
+  .card .train-btn:hover { background: #f2f6fb; color: #2c6b9e; }
   .footer-note {
     text-align: center;
     color: #5a6f86;
@@ -205,6 +223,25 @@
     padding: 12px 0 10px;
     margin-bottom: 12px;
   }
+  .nav-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .nav-top-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: #1a3c5e;
+    color: #fff;
+    font: 700 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(26,60,94,0.25);
+    white-space: nowrap;
+  }
+  .nav-top-btn:hover { background: #0f2740; }
+  .nav-top-btn.home { padding: 6px 11px; font-size: 15px; }
+  @media (max-width: 430px) { .nav-top-btn .nav-lbl { display: none; } .nav-top-btn { padding: 6px 9px; } }
+
   .search-box {
     display: flex;
     align-items: center;
@@ -405,23 +442,14 @@
   .card .fav-btn.active { color: #e0a800; text-shadow: 0 1px 3px rgba(224,168,0,0.35); }
   .card.favorite { border-color: #f1d489; background: #fffdf4; }
 
-  /* ===== РЕЖИМЫ «РАЗМЫТИЕ» И «ВСПОМНИТЬ» ===== */
-  body.study-blur .card:not(.revealed) .chinese,
-  body.study-blur .card:not(.revealed) .pinyin,
-  body.study-blur .card:not(.revealed) .russian,
-  body.study-blur .card:not(.revealed) .example {
-    filter: blur(9px);
-    transition: filter 0.2s;
-  }
+  /* ===== РЕЖИМ «ВСПОМНИТЬ СЛОВО» ===== */
   body.study-recall .card:not(.revealed) .pinyin,
   body.study-recall .card:not(.revealed) .russian,
   body.study-recall .card:not(.revealed) .example {
     visibility: hidden;
   }
   body.study-recall .card:not(.revealed) .emoji { visibility: hidden; }
-  body.study-blur .card .chinese,
   body.study-recall .card .chinese { cursor: pointer; }
-  body.study-blur .card:not(.revealed)::after,
   body.study-recall .card:not(.revealed)::after {
     content: '👁 нажмите, чтобы открыть';
     position: absolute;
@@ -431,7 +459,6 @@
     color: #9bb0c6;
     font-weight: 600;
   }
-  body.study-blur .card.revealed,
   body.study-recall .card.revealed { box-shadow: 0 0 0 2px #cfe0f0 inset; }
 
   /* ===== КАТЕГОРИИ / ИЗБРАННОЕ ===== */
@@ -767,8 +794,8 @@
   /* ===== ПЕЧАТЬ ===== */
   @media print {
     body { background: white; padding: 0.1in 0.08in; }
-    .tabs, .search-wrap, .back-to-worksheets, .offline-badge,
-    .toolbar, .overlay, .card .fav-btn, .cat-tools, .fav-actions,
+    .tabs, .search-wrap, .nav-row, .back-to-worksheets, .offline-badge,
+    .toolbar, .overlay, .card .fav-btn, .card .train-btn, .cat-tools, .fav-actions,
     #dynView { display: none !important; }
     .tab-content { display: block !important; }
     .tab-content:not(:first-child) { page-break-before: always; }
@@ -796,12 +823,15 @@
 </head>
 <body>
 
-<a class="back-to-worksheets" href="index.html" title="Вернуться к прописям">← Прописи</a>
 <div class="offline-badge" id="offlineBadge">Офлайн-режим</div>
 
 <div class="container">
 
   <div class="search-wrap">
+    <div class="nav-row">
+      <a class="nav-top-btn" data-nav-back href="index.html" title="Назад"><span data-nav-icon>←</span>&nbsp;<span class="nav-lbl" data-nav-lbl>Прописи</span></a>
+      <a class="nav-top-btn home" data-nav-home href="index.html" title="На главную" aria-label="На главную">🏠</a>
+    </div>
     <div class="search-box" id="searchBox">
       <span class="icon">🔍</span>
       <input id="searchInput" type="search"
@@ -1122,6 +1152,7 @@ function renderCards(containerId, words, getPy, getRu, getEmoji, getExample, lev
         <span class="chinese" data-say="${word}">${word}</span>
         <span class="pinyin">${pinyin}</span>
         <button class="speaker-btn" data-say="${word}" title="Озвучить">🔊</button>
+        <a class="train-btn" href="trainer.html?word=${encodeURIComponent(word)}&from=dictionary.html" title="Тренировать написание" aria-label="Тренировать написание">✍️</a>
       </div>
       <div class="russian">${ru}</div>
       ${exZh ? `<div class="example" data-say="${exZh}">
@@ -1231,6 +1262,7 @@ document.addEventListener('click', e => {
         <span class="chinese" data-say="${item.word}">${item.word}</span>
         <span class="pinyin">${item.py}</span>
         <button class="speaker-btn" data-say="${item.word}" title="Озвучить">🔊</button>
+        <a class="train-btn" href="trainer.html?word=${encodeURIComponent(item.word)}&from=dictionary.html" title="Тренировать написание" aria-label="Тренировать написание">✍️</a>
         <span style="font-size:11px;color:#8fa3bb;margin-left:auto;background:#eef2f7;padding:2px 8px;border-radius:10px;font-weight:600">HSK ${item.level}</span>
       </div>
       <div class="russian">${item.ru}</div>
